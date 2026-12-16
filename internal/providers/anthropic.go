@@ -164,14 +164,16 @@ func (p *Anthropic) RawModels(ctx context.Context) ([]byte, error) {
 }
 
 // NormalizeModel: haiku-5.5 / claude/haiku-5-5 style ids -> claude-haiku-5-5.
+// Ids outside the Claude family (cx/gpt-6.2-sol on a Messages-speaking gateway) pass through untouched.
 func (p *Anthropic) NormalizeModel(m string) string {
-	if !strings.HasPrefix(m, "claude-") {
-		for _, pre := range []string{"haiku-", "sonnet-", "opus-", "fable-"} {
-			if strings.HasPrefix(m, pre) {
-				m = "claude-" + m
-				break
-			}
+	for _, pre := range []string{"haiku-", "sonnet-", "opus-", "fable-"} {
+		if strings.HasPrefix(m, pre) {
+			m = "claude-" + m
+			break
 		}
+	}
+	if !strings.HasPrefix(m, "claude-") {
+		return m
 	}
 	return strings.ReplaceAll(m, ".", "-")
 }
