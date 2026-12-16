@@ -1,6 +1,7 @@
 package providers
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"net/http"
@@ -195,12 +196,37 @@ func (p *Anthropic) ApplyEffort(c *provider.Ctx, level string) {
 	effort.Apply(c.J, c.Endpoint, level, "param", "")
 }
 
+// workflowNudge tells cx/* models how to call Claude Code's Workflow tool in an ultracode session.
+const workflowNudge = "Workflow tool: call it with a script parameter, plus description. Do not invent parameters; the valid ones are args, description, name, resumeFromRunId, script, scriptPath, title. Pass name only for a saved workflow listed as available. Pass resumeFromRunId only to resume a run that has stopped; call TaskStop on a run that is still running first."
+
+// needsWorkflowNudge is true for cx/* requests that carry the ultracode notice.
+func needsWorkflowNudge(model string, body []byte) bool {
+	return strings.HasPrefix(model, "cx/") && bytes.Contains(body, []byte("Ultracode is"))
+}
+
+// addWorkflowNudge appends workflowNudge to the request's system prompt.
+func addWorkflowNudge(j *jsonx.Object) {
+	var sys []any
+	switch s := j.Val("system").(type) {
+	case string:
+		if s != "" {
+			sys = []any{jsonx.Obj("type", "text", "text", s)}
+		}
+	case []any:
+		sys = s
+	}
+	j.Set("system", append(sys, jsonx.Obj("type", "text", "text", workflowNudge)))
+}
+
 func (p *Anthropic) Serve(ctx context.Context, c *provider.Ctx, w http.ResponseWriter) error {
 	if c.J == nil && c.Endpoint != "other" {
 		return provider.Errorf(400, "request body must be a JSON object")
 	}
 	switch c.Endpoint {
 	case "messages":
+		if needsWorkflowNudge(c.Model, c.Body) {
+			addWorkflowNudge(c.J)
+		}
 		return p.up.Relay(ctx, c.J, c.Subpath, c.Headers["anthropic-beta"], w)
 	case "responses":
 		return p.up.Stream(ctx, c.J, w)
