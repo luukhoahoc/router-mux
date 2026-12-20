@@ -57,6 +57,8 @@ api_key = "env:ANTHROPIC_API_KEY"
 
 **Key references** (`api_key = ...`): `env:NAME`, `file:/path`, `key:/path/to/other-tool.json#provider.x.apiKey` (reads the value from another tool's own file, so rotation there keeps working), `cmd:some command`. A bare literal is accepted but flagged by `doctor`.
 
+For a Chat Completions-only upstream, set `responses_via_chat = true` under its `kind = "openai"` provider. Mux then translates `POST /v1/responses` to upstream `/chat/completions` and converts the JSON response or SSE stream back. This supports Codex's inline history and client-side function/custom tools. It does not provide stored responses, background mode, or hosted Responses tools. Native Chat Completions and providers without this option are unchanged.
+
 Full example: [examples/config.toml](examples/config.toml).
 
 ## Reasoning effort

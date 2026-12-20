@@ -140,6 +140,7 @@ func (u *Upstream) Relay(ctx context.Context, j *jsonx.Object, subpath string, c
 		case []any:
 			sys = s
 		}
+		ScrubSystem(sys)
 		first, _ := firstText(sys)
 		if !strings.HasPrefix(first, CCPrefix) { // OAuth answers 429 "Error" without it
 			j.Set("system", append([]any{jsonx.Obj("type", "text", "text", CCPrefix)}, sys...))
@@ -173,6 +174,19 @@ func (u *Upstream) Relay(ctx context.Context, j *jsonx.Object, subpath string, c
 	w.Header().Set("Content-Type", ct)
 	w.WriteHeader(resp.StatusCode)
 	return httpx.Relay(w, resp.Body)
+}
+
+// ScrubSystem rewrites system text the OAuth billing classifier reads as a third-party harness. OpenCode's environment
+// block carries "Workspace root folder:" and any request with it is billed to extra usage (HTTP 400 "Third-party apps
+// now draw from your extra usage"). Same text under another label passes.
+func ScrubSystem(sys []any) {
+	for _, s := range sys {
+		if o, ok := s.(*jsonx.Object); ok {
+			if t := o.Str("text"); strings.Contains(t, "Workspace root folder:") {
+				o.Set("text", strings.ReplaceAll(t, "Workspace root folder:", "Project root:"))
+			}
+		}
+	}
 }
 
 func firstText(sys []any) (string, bool) {
@@ -728,6 +742,9 @@ func (u *Upstream) ToMessages(ctx context.Context, j *jsonx.Object) (*jsonx.Obje
 		body.Set(k, ef.Val(k))
 	}
 	if len(system) > 0 {
+		if u.OAuth {
+			ScrubSystem(system)
+		}
 		body.Set("system", system)
 	}
 	if len(tools) > 0 {

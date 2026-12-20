@@ -78,7 +78,8 @@ efforts = []
 kind = "openai"
 base_url = "https://gateway.example/v1"
 api_key = "key:~/.config/opencode/opencode.jsonc#provider.gateway.options.apiKey"
-fix_empty_stream = true          # retry once when a stream ends without any content
+# responses_via_chat = true      # translate stateless Responses requests for a Chat Completions-only gateway
+fix_empty_stream = true          # keep native chat streams from ending without visible content
 hide_models = ["internal-*"]     # do not list these in /v1/models
 timeout = 600
 

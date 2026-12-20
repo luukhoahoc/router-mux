@@ -564,6 +564,11 @@ func (s *Server) handle(w *recorder, r *http.Request, cfg *config.Config, provs 
 		if route.Model != "" {
 			j.Set("model", route.Model)
 		}
+		if endpoint == "responses" { // upstreams other than OpenAI proper ignore Codex's additional_tools item; top-level tools work everywhere
+			if n := chatbridge.HoistAdditionalTools(j); n > 0 {
+				fmt.Fprintf(os.Stderr, "[mux] hoisted %d additional_tools tool(s) into tools for %s\n", n, route.Provider)
+			}
+		}
 		if endpoint == "chat" || endpoint == "responses" {
 			if n := chatbridge.FixToolSchemas(j); n > 0 {
 				fmt.Fprintf(os.Stderr, "[mux] normalised %d Gemini type enum(s) in tool schemas\n", n)
