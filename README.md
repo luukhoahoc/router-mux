@@ -107,6 +107,28 @@ accept_risk = true
 
 and add the provider yourself. The mux never refreshes these logins; when one expires, run the official client once. This project is not affiliated with Anthropic, OpenAI or Zed.
 
+## Dashboard and quota (read-only)
+
+Run `router-mux serve`, then open `http://127.0.0.1:<port>/dashboard` (port from `[server]`). Auth is on by default: paste the token into the page. The token is sent as a header; it is never put in the URL, the ledger or the page. The page refreshes every 15 seconds. `GET /dashboard/data` returns the same data as JSON, and `router-mux quota` prints the quota report in the terminal (`--json` for JSON).
+
+How to read the numbers:
+
+- **Usage and cost, last 24 h.** Token counts are what the upstream reported in its response, read as the bytes pass through; nothing is buffered. A request without a usage report shows `unknown`, never `0`. Cost is tokens times the price per million, for requests that have both. The price comes from `[pricing."<model>"]` in config first, then from `internal/pricing/fallback.json`, a dated snapshot of the vendors' public price pages (not fetched at runtime). Cache reads need `cache_read` and cache writes need `cache_write` in that row; without them the request is `unpriced`. Cache writes are priced at the 5 minute rate.
+- **Quota windows.** Only providers whose login exposes a plan endpoint report windows: `codex-login`, and `claude` from `~/.claude/.credentials.json` or omp's local database. Both are read-only and tokens are never refreshed. Each entry shows when it was read and whether it is `fresh` or `stale`; a failed read keeps the last good numbers, marked stale. Other providers show `no_quota_api`.
+- **Routing.** Per request: the provider and model the router chose, the effort the client asked for and the level sent upstream (`clamped` when they differ), and fast as `requested` and `sent`. Fast is confirmed only when the upstream echoes `service_tier: priority`.
+
+Rows written before this version lack the new fields and show `unknown`. Rows without a provider (health probes, auth errors before routing) are left out of the totals and still listed in routing.
+
+```toml
+[pricing."claude-sonnet-5-5"]
+input = 2            # USD per 1M tokens
+output = 10
+cache_read = 0.10
+cache_write = 2.50   # 5 minute write price
+source = "https://platform.claude.com/docs/en/about-claude/pricing"
+as_of = "2026-12-21"
+```
+
 ## Development
 
 ```bash

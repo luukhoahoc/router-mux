@@ -95,6 +95,9 @@ func codexTokens() (*jsonx.Object, error) {
 	return t, nil
 }
 
+// ErrCodexExpired means the Codex login exists but its access token is past expiry (only the Codex CLI refreshes it).
+var ErrCodexExpired = errors.New("openai-codex token expired: run `codex` once to refresh ~/.codex/auth.json")
+
 // CodexCreds returns the access token and account id. The token is NEVER refreshed here: a refresh rotates the
 // refresh token and would log the Codex CLI out.
 func CodexCreds() (token, account string, err error) {
@@ -107,7 +110,7 @@ func CodexCreds() (token, account string, err error) {
 		return "", "", errors.New("incomplete Codex login")
 	}
 	if jwtExp(token) < float64(time.Now().Unix())+60 {
-		return "", "", errors.New("openai-codex token expired: run `codex` once to refresh ~/.codex/auth.json")
+		return "", "", ErrCodexExpired
 	}
 	return token, account, nil
 }

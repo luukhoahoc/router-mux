@@ -108,30 +108,21 @@ func (p *Anthropic) authHeaders() (map[string]string, error) {
 	return h, nil
 }
 
+// token picks the Claude login for an OAuth request: the Claude Code file while it is usable, then token_cmd (omp in this
+// setup). Neither source is refreshed here: a refresh rotates the refresh token and would log Claude Code out.
 func (p *Anthropic) token() (string, error) {
-	if cmdline := p.Cfg().Str("token_cmd"); cmdline != "" {
-		argv, err := secrets.Split(cmdline)
-		if err != nil || len(argv) == 0 {
-			return "", provider.Errorf(502, fmt.Sprintf("token_cmd of provider '%s' failed: ValueError: %v", p.Name(), err))
-		}
-		exe := argv[0]
-		if !strings.Contains(exe, "/") {
-			exe = secrets.LookPath(exe)
-		}
-		if exe == "" {
-			return "", provider.Errorf(502, fmt.Sprintf("token_cmd of provider '%s' failed: FileNotFoundError: %s", p.Name(), argv[0]))
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-		defer cancel()
-		cmd := exec.CommandContext(ctx, exe, argv[1:]...)
-		cmd.Env = secrets.ToolEnv()
-		b, _ := cmd.Output()
-		t := strings.TrimSpace(string(b))
-		if t == "" {
-			return "", provider.Errorf(401, fmt.Sprintf("token_cmd of provider '%s' returned nothing", p.Name()))
-		}
-		return t, nil
+	tok, err := p.claudeCodeToken()
+	if err == nil {
+		return tok, nil
 	}
+	if p.Cfg().Str("token_cmd") == "" {
+		return "", err
+	}
+	return p.tokenCmd()
+}
+
+// claudeCodeToken reads the access token from the Claude Code login file, unless the file is missing or expired.
+func (p *Anthropic) claudeCodeToken() (string, error) {
 	f := p.Cfg().Str("credentials_file")
 	if f == "" {
 		f = "~/.claude/.credentials.json"
@@ -146,7 +137,7 @@ func (p *Anthropic) token() (string, error) {
 		return "", provider.Errorf(401, "no Claude Code login found: sign in with `claude` once, or set token_cmd")
 	}
 	exp, _ := jsonx.Num(o.Val("expiresAt"))
-	if exp/1000 < float64(time.Now().Unix())+60 { // never refreshed here: that would rotate the refresh token and log Claude Code out
+	if exp/1000 < float64(time.Now().Unix())+60 {
 		return "", provider.Errorf(401, "the Claude Code login has expired: run `claude` once to refresh it")
 	}
 	tok, ok := o.Val("accessToken").(string)
@@ -154,6 +145,31 @@ func (p *Anthropic) token() (string, error) {
 		return "", provider.Errorf(401, "no Claude Code login found: sign in with `claude` once, or set token_cmd")
 	}
 	return tok, nil
+}
+
+// tokenCmd runs token_cmd and uses its trimmed stdout as the token.
+func (p *Anthropic) tokenCmd() (string, error) {
+	argv, err := secrets.Split(p.Cfg().Str("token_cmd"))
+	if err != nil || len(argv) == 0 {
+		return "", provider.Errorf(502, fmt.Sprintf("token_cmd of provider '%s' failed: ValueError: %v", p.Name(), err))
+	}
+	exe := argv[0]
+	if !strings.Contains(exe, "/") {
+		exe = secrets.LookPath(exe)
+	}
+	if exe == "" {
+		return "", provider.Errorf(502, fmt.Sprintf("token_cmd of provider '%s' failed: FileNotFoundError: %s", p.Name(), argv[0]))
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, exe, argv[1:]...)
+	cmd.Env = secrets.ToolEnv()
+	b, _ := cmd.Output()
+	t := strings.TrimSpace(string(b))
+	if t == "" {
+		return "", provider.Errorf(401, fmt.Sprintf("token_cmd of provider '%s' returned nothing", p.Name()))
+	}
+	return t, nil
 }
 
 func (p *Anthropic) RawModels(ctx context.Context) ([]byte, error) {
