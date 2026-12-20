@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>router-mux</title>
+  <link rel="stylesheet" href="/dashboard/style.css">
+</head>
+<body>
+  <header>
+    <h1>router-mux, 24 giờ</h1>
+    <span id="status"></span>
+  </header>
+  <p class="note">Trang chỉ đọc. Dữ liệu không có prompt, response, header hay token. Giá trị không có trong ledger hiện là "chưa biết", không phải 0.</p>
+  <form id="auth">
+    <input id="token" type="password" autocomplete="off" placeholder="token, chỉ cần khi router-mux bật auth">
+    <button type="submit">Tải lại</button>
+  </form>
+  <section>
+    <h2>1. Usage và chi phí ước tính</h2>
+    <div id="usage"></div>
+    <div id="models"></div>
+  </section>
+  <section>
+    <h2>2. Quota theo cửa sổ</h2>
+    <div id="quota"></div>
+  </section>
+  <section>
+    <h2>3. Định tuyến, effort, fast</h2>
+    <div id="routing"></div>
+  </section>
+  <script src="/dashboard/app.js"></script>
+</body>
+</html>

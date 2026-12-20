@@ -165,6 +165,7 @@ commands:
   effort      show or set the reasoning effort (live, no restart)
   fast        show or switch fast mode (live, no restart)
   stats       request statistics from the ledger
+  quota       plan windows and 24 hour usage per provider (read-only)
   service     install/remove a background service (systemd user unit or launchd agent)
 `
 
@@ -183,6 +184,7 @@ func init() {
 	commands["effort"] = cmdEffort
 	commands["fast"] = cmdFast
 	commands["stats"] = cmdStats
+	commands["quota"] = cmdQuota
 	commands["service"] = cmdService
 }
 
@@ -218,7 +220,7 @@ func Run(args []string, stdout, stderr io.Writer) (rc int) {
 	h, ok := commands[args[0]]
 	if !ok {
 		names := make([]string, 0, len(commands))
-		for _, n := range []string{"init", "token", "serve", "doctor", "providers", "models", "discover", "link", "unlink", "effort", "fast", "stats", "service"} {
+		for _, n := range []string{"init", "token", "serve", "doctor", "providers", "models", "discover", "link", "unlink", "effort", "fast", "stats", "quota", "service"} {
 			names = append(names, n)
 		}
 		c.errf("router-mux: error: argument cmd: invalid choice: '%s' (choose from %s)", args[0], quoteList(names))

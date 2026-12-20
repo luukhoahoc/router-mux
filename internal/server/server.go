@@ -7,6 +7,7 @@ package server
 import (
 	"context"
 	"crypto/subtle"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -22,6 +23,7 @@ import (
 
 	"github.com/LuuKhoaHoc/router-mux/internal/chatbridge"
 	"github.com/LuuKhoaHoc/router-mux/internal/config"
+	"github.com/LuuKhoaHoc/router-mux/internal/dashboard"
 	"github.com/LuuKhoaHoc/router-mux/internal/effort"
 	"github.com/LuuKhoaHoc/router-mux/internal/experimental"
 	"github.com/LuuKhoaHoc/router-mux/internal/fast"
@@ -30,9 +32,11 @@ import (
 	"github.com/LuuKhoaHoc/router-mux/internal/paths"
 	"github.com/LuuKhoaHoc/router-mux/internal/provider"
 	"github.com/LuuKhoaHoc/router-mux/internal/providers"
+	"github.com/LuuKhoaHoc/router-mux/internal/quota"
 	"github.com/LuuKhoaHoc/router-mux/internal/router"
 	"github.com/LuuKhoaHoc/router-mux/internal/secrets"
 	"github.com/LuuKhoaHoc/router-mux/internal/state"
+	"github.com/LuuKhoaHoc/router-mux/internal/usage"
 	"github.com/LuuKhoaHoc/router-mux/internal/version"
 )
 
@@ -272,6 +276,7 @@ type recorder struct {
 	status int
 	n      int64
 	first  time.Time
+	us     *usage.Scanner // taps the bytes the client receives; nil when not wired
 }
 
 func (r *recorder) WriteHeader(code int) {
@@ -289,6 +294,9 @@ func (r *recorder) Write(b []byte) (int, error) {
 		r.first = time.Now()
 	}
 	n, err := r.ResponseWriter.Write(b)
+	if r.us != nil {
+		r.us.Write(b[:n])
+	}
 	r.n += int64(n)
 	return n, err
 }
@@ -306,6 +314,8 @@ type Server struct{ App *App }
 
 type reqInfo struct {
 	provider, model, endpoint, client, effort, effortSrc string
+	upstreamModel, effortRequested                       string
+	fastRequested                                        *bool
 	fast                                                 *bool
 	redacted                                             []string
 	hasCfg                                               bool
@@ -329,7 +339,7 @@ func writeErr(w http.ResponseWriter, code int, msg, typ string, hdr ...[2]string
 }
 
 func (s *Server) ServeHTTP(w0 http.ResponseWriter, r *http.Request) {
-	rec := &recorder{ResponseWriter: w0}
+	rec := &recorder{ResponseWriter: w0, us: usage.NewScanner()}
 	t0 := time.Now()
 	info := &reqInfo{}
 	defer func() {
@@ -363,6 +373,9 @@ func (s *Server) logAndLedger(rec *recorder, r *http.Request, info *reqInfo, t0 
 	if !info.hasCfg || !config.Truthy(info.cfg.Section("log")["ledger"]) {
 		return
 	}
+	if strings.HasPrefix(r.URL.Path, "/dashboard") || r.URL.Path == "/v1/quota" {
+		return // the view must not count itself
+	}
 	var ttfb, status, red, ef, es, cl, pr, md, ep any
 	if !rec.first.IsZero() {
 		ttfb = round(rec.first.Sub(t0))
@@ -388,9 +401,10 @@ func (s *Server) logAndLedger(rec *recorder, r *http.Request, info *reqInfo, t0 
 	if info.fast != nil {
 		fa = *info.fast
 	}
-	ledger.Record(jsonx.Obj("client", cl, "provider", pr, "model", md, "endpoint", ep, "status", status, "ttfb_ms", ttfb,
-		"total_ms", round(time.Since(t0)), "bytes", rec.n, "effort", ef, "effort_src", es, "fast", fa, "redacted", red),
-		info.cfg.Section("log").Float("ledger_max_mb", 20), "")
+	kv := []any{"client", cl, "provider", pr, "model", md, "endpoint", ep, "status", status, "ttfb_ms", ttfb,
+		"total_ms", round(time.Since(t0)), "bytes", rec.n, "effort", ef, "effort_src", es, "fast", fa, "redacted", red}
+	kv = append(kv, usageFields(rec, info, info.cfg.Section("pricing"))...)
+	ledger.Record(jsonx.Obj(kv...), info.cfg.Section("log").Float("ledger_max_mb", 20), "")
 }
 
 func round(d time.Duration) int { return int(d.Seconds()*1000 + 0.5) }
@@ -430,6 +444,9 @@ func (s *Server) handle(w *recorder, r *http.Request, cfg *config.Config, provs 
 		writeJSON(w, 200, jsonx.MustMarshal(jsonx.Obj("ok", true)))
 		return
 	}
+	if dashboard.Asset(w, path) {
+		return
+	}
 	if config.Truthy(cfg.Section("auth")["required"]) {
 		bearer := h["authorization"]
 		var presented string
@@ -446,6 +463,26 @@ func (s *Server) handle(w *recorder, r *http.Request, cfg *config.Config, provs 
 	sub := path
 	if strings.HasPrefix(path, "/v1/") || path == "/v1" {
 		sub = path[3:]
+	}
+	if path == "/v1/quota" && r.Method == http.MethodGet {
+		rep := quota.Snapshot(quota.Targets(provs))
+		b, err := json.Marshal(rep)
+		if err != nil {
+			writeErr(w, 500, "quota report could not be encoded", "")
+			return
+		}
+		writeJSON(w, 200, b)
+		return
+	}
+	if path == "/dashboard/data" && r.Method == http.MethodGet {
+		now := time.Now()
+		b, err := json.Marshal(dashboard.Build(dashboard.Rows(now), quota.Snapshot(quota.Targets(provs)), now))
+		if err != nil {
+			writeErr(w, 500, "dashboard could not be encoded", "")
+			return
+		}
+		writeJSON(w, 200, b)
+		return
 	}
 	if path == "/v1/mux/status" {
 		pm := jsonx.NewObject()
@@ -547,6 +584,7 @@ func (s *Server) handle(w *recorder, r *http.Request, cfg *config.Config, provs 
 	}
 	info.provider = route.Provider
 	info.model = route.Public
+	info.upstreamModel = route.Model
 	if info.model == "" {
 		info.model = route.Provider
 	}
@@ -571,8 +609,9 @@ func (s *Server) handle(w *recorder, r *http.Request, cfg *config.Config, provs 
 		}
 		st := state.Load("", 500*time.Millisecond)
 		if endpoint == "chat" || endpoint == "responses" || endpoint == "messages" {
-			lvl, src := effort.Resolve(j, endpoint, h, route.Effort, effort.Inputs{Provider: route.Provider, Model: route.Model, Client: ctx.Client,
+			lvl, src, req := effort.ResolveDetail(j, endpoint, h, route.Effort, effort.Inputs{Provider: route.Provider, Model: route.Model, Client: ctx.Client,
 				Cfg: cfg.Section("effort"), State: st["effort"], ProviderCfg: prov.Cfg()})
+			info.effortRequested = req
 			if lvl != "" {
 				ctx.Effort, ctx.EffortSrc = lvl, src
 				prov.ApplyEffort(ctx, lvl)
@@ -581,6 +620,7 @@ func (s *Server) handle(w *recorder, r *http.Request, cfg *config.Config, provs 
 		}
 		want := fast.Resolve(h, route.Fast, fast.Inputs{Provider: route.Provider, Client: ctx.Client, Cfg: cfg.Section("fast"),
 			State: st["fast"], ProviderCfg: prov.Cfg()})
+		info.fastRequested = want
 		ctx.Fast = fast.Apply(j, want, prov.Cfg(), route.Model)
 		if ctx.Fast != nil {
 			info.fast = ctx.Fast

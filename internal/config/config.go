@@ -35,6 +35,7 @@ var defaults = map[string]Table{
 	"log":          {"ledger": true, "ledger_max_mb": int64(20)},
 	"experimental": {"accept_risk": false},
 	"aliases":      {},
+	"pricing":      {},
 	"providers":    {},
 }
 

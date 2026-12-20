@@ -222,8 +222,25 @@ func defaultFor(in Inputs) string {
 	return str(in.Cfg["default"])
 }
 
-// Resolve picks the effort for one request. It mutates j only to strip markers. Returns ("", "") for none.
+// Resolve picks the effort for one request, clamped to the provider's efforts. Returns ("", "") for none. It mutates j
+// only to strip markers.
 func Resolve(j *jsonx.Object, endpoint string, headers map[string]string, modelEffort string, in Inputs) (level, source string) {
+	level, source, _ = ResolveDetail(j, endpoint, headers, modelEffort, in)
+	return level, source
+}
+
+// ResolveDetail is Resolve and also returns requested: the level before the clamp, "" when none was asked. Call it once
+// per request, since it strips markers from j.
+func ResolveDetail(j *jsonx.Object, endpoint string, headers map[string]string, modelEffort string, in Inputs) (level, source, requested string) {
+	raw, source := pickRaw(j, endpoint, headers, modelEffort, in)
+	if raw == "" {
+		return "", "", ""
+	}
+	return Clamp(raw, in.ProviderCfg.List("efforts")), source, raw
+}
+
+// pickRaw is Resolve before the clamp.
+func pickRaw(j *jsonx.Object, endpoint string, headers map[string]string, modelEffort string, in Inputs) (level, source string) {
 	level, source = StripMarkers(j), "marker" // always stripped, even when the provider takes no effort
 	if ef, ok := in.ProviderCfg["efforts"].([]any); ok && len(ef) == 0 {
 		return "", "" // explicit empty list: this provider has no reasoning control
@@ -249,7 +266,7 @@ func Resolve(j *jsonx.Object, endpoint string, headers map[string]string, modelE
 	if level == "" {
 		return "", ""
 	}
-	return Clamp(level, in.ProviderCfg.List("efforts")), source
+	return level, source
 }
 
 // Apply writes the level into j for the upstream. Anthropic Messages bodies are handled by the anthropic provider.
