@@ -3,32 +3,71 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>router-mux</title>
+  <title>router-mux · dashboard</title>
   <link rel="stylesheet" href="/dashboard/style.css">
 </head>
 <body>
-  <header>
-    <h1>router-mux, 24 giờ</h1>
-    <span id="status"></span>
+  <a class="skip" href="#main">Bỏ qua tới nội dung</a>
+
+  <header class="top">
+    <div>
+      <h1>router-mux</h1>
+      <p class="sub">Chỉ đọc · 24 giờ qua</p>
+    </div>
+    <div class="actions">
+      <p id="sync" class="sync" role="status" aria-live="polite"></p>
+      <button id="refresh" type="button" class="btn ghost" hidden>Làm mới</button>
+      <button id="forget" type="button" class="btn ghost" hidden>Khóa</button>
+    </div>
   </header>
-  <p class="note">Trang chỉ đọc. Dữ liệu không có prompt, response, header hay token. Giá trị không có trong ledger hiện là "chưa biết", không phải 0.</p>
-  <form id="auth">
-    <input id="token" type="password" autocomplete="off" placeholder="token, chỉ cần khi router-mux bật auth">
-    <button type="submit">Tải lại</button>
-  </form>
-  <section>
-    <h2>1. Usage và chi phí ước tính</h2>
-    <div id="usage"></div>
-    <div id="models"></div>
-  </section>
-  <section>
-    <h2>2. Quota theo cửa sổ</h2>
-    <div id="quota"></div>
-  </section>
-  <section>
-    <h2>3. Định tuyến, effort, fast</h2>
-    <div id="routing"></div>
-  </section>
+
+  <main id="main" class="wrap">
+    <section id="file-note" class="panel" hidden>
+      <h2>Mở dashboard qua HTTP</h2>
+      <p>File này không tải được dữ liệu. Mở <code>http://127.0.0.1:&lt;port&gt;/dashboard</code>, với port lấy từ mục <code>[server]</code> trong config.</p>
+    </section>
+
+    <section id="gate" class="panel gate" hidden aria-labelledby="gate-title">
+      <h2 id="gate-title">Nhập token để xem dữ liệu</h2>
+      <p>Token là mux token trong <code>~/.config/router-mux/token</code>. Trang không đưa token lên URL. Token chỉ nằm trong bộ nhớ của tab, trừ khi bạn chọn nhớ trong tab này.</p>
+      <form id="auth" class="auth">
+        <label for="token">Token</label>
+        <div class="row">
+          <input id="token" name="token" type="password" autocomplete="off" spellcheck="false" required>
+          <button type="submit" class="btn">Mở dashboard</button>
+        </div>
+        <label class="check"><input id="remember" type="checkbox"> Nhớ trong tab này</label>
+        <p id="gate-msg" class="msg" role="alert"></p>
+      </form>
+    </section>
+
+    <div id="dash" hidden>
+      <section id="kpis" class="kpis" aria-label="Tổng quan">
+        <p class="empty">Đang tải…</p>
+      </section>
+
+      <section aria-labelledby="h-quota">
+        <h2 id="h-quota">Quota và cửa sổ giới hạn</h2>
+        <div id="quota" class="cards"><p class="empty">Đang tải…</p></div>
+        <div id="quota-rest"></div>
+      </section>
+
+      <section aria-labelledby="h-models">
+        <h2 id="h-models">Sử dụng theo model</h2>
+        <div id="models"><p class="empty">Đang tải…</p></div>
+        <p class="note">"Chưa biết" nghĩa là upstream không trả số đó, không phải 0. Chi phí lấy từ [pricing] trong config trước, rồi tới bảng dự phòng có ngày kiểm tra.</p>
+      </section>
+
+      <section aria-labelledby="h-routing">
+        <h2 id="h-routing">Định tuyến gần đây</h2>
+        <div id="routing"><p class="empty">Đang tải…</p></div>
+        <p class="note">"bị hạ" nghĩa là client yêu cầu effort cao hơn mức gửi lên. Fast chỉ được xác nhận khi upstream trả lại service tier priority.</p>
+      </section>
+    </div>
+  </main>
+
+  <footer class="wrap foot">Dữ liệu không có prompt, response, header hay token. Số liệu đọc từ ledger local; quota đọc từ login sẵn có và không refresh token.</footer>
+
   <script src="/dashboard/app.js"></script>
 </body>
 </html>
