@@ -16,10 +16,10 @@ func feed(parts ...string) Usage {
 func TestChatStreamUsageFromFinalChunk(t *testing.T) {
 	got := feed(
 		"data: {\"choices\":[{\"delta\":{\"content\":\"hi\"}}],\"service_tier\":\"default\"}\n\n",
-		"data: {\"choices\":[],\"usage\":{\"prompt_tokens\":12,\"completion_tokens\":5,\"prompt_tokens_details\":{\"cached_tokens\":4},\"completion_tokens_details\":{\"reasoning_tokens\":2}}}\n\n",
+		"data: {\"choices\":[],\"usage\":{\"prompt_tokens\":12,\"completion_tokens\":5,\"prompt_tokens_details\":{\"cached_tokens\":4,\"cache_write_tokens\":3},\"completion_tokens_details\":{\"reasoning_tokens\":2}}}\n\n",
 		"data: [DONE]\n\n",
 	)
-	want := Usage{Known: true, Input: 12, Output: 5, Cached: 4, Reasoning: 2, ServiceTier: "default"}
+	want := Usage{Known: true, Input: 12, Output: 5, Cached: 4, CacheWrite: 3, Reasoning: 2, ServiceTier: "default"}
 	if got != want {
 		t.Fatalf("got %+v want %+v", got, want)
 	}
@@ -33,8 +33,8 @@ func TestLineSplitAcrossWrites(t *testing.T) {
 }
 
 func TestResponsesCompletedEchoesTier(t *testing.T) {
-	got := feed("event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"service_tier\":\"priority\",\"usage\":{\"input_tokens\":100,\"output_tokens\":20,\"input_tokens_details\":{\"cached_tokens\":60},\"output_tokens_details\":{\"reasoning_tokens\":8}}}}\n\n")
-	want := Usage{Known: true, Input: 100, Output: 20, Cached: 60, Reasoning: 8, ServiceTier: "priority"}
+	got := feed("event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"service_tier\":\"priority\",\"usage\":{\"input_tokens\":100,\"output_tokens\":20,\"input_tokens_details\":{\"cached_tokens\":60,\"cache_write_tokens\":9},\"output_tokens_details\":{\"reasoning_tokens\":8}}}}\n\n")
+	want := Usage{Known: true, Input: 100, Output: 20, Cached: 60, CacheWrite: 9, Reasoning: 8, ServiceTier: "priority"}
 	if got != want {
 		t.Fatalf("got %+v want %+v", got, want)
 	}

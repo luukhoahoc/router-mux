@@ -17,6 +17,17 @@ func parseBridgeObject(t *testing.T, s string) *jsonx.Object {
 	return j
 }
 
+func TestCacheUsageRoundTrip(t *testing.T) {
+	chat := parseBridgeObject(t, `{"prompt_tokens":15,"completion_tokens":7,"prompt_tokens_details":{"cached_tokens":3,"cache_write_tokens":2}}`)
+	got := usage(jsonx.Obj("usage", responsesUsage(chat)))
+	details := got.Obj("prompt_tokens_details")
+	for key, want := range map[string]int{"cached_tokens": 3, "cache_write_tokens": 2} {
+		if n, ok := jsonx.Int(details.Val(key)); !ok || n != want {
+			t.Fatalf("%s: got %s", key, jsonx.MustMarshal(got))
+		}
+	}
+}
+
 func TestResponsesToolHistory(t *testing.T) {
 	j := parseBridgeObject(t, `{
 		"model":"deepseek", "instructions":"system prompt", "stream":true, "max_output_tokens":100,

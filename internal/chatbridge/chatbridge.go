@@ -212,7 +212,11 @@ func usage(resp *jsonx.Object) *jsonx.Object {
 		b, _ := jsonx.Int(out)
 		total = a + b
 	}
-	return jsonx.Obj("prompt_tokens", in, "completion_tokens", out, "total_tokens", total)
+	result := jsonx.Obj("prompt_tokens", in, "completion_tokens", out, "total_tokens", total)
+	if details := u.Obj("input_tokens_details"); details != nil {
+		result.Set("prompt_tokens_details", details)
+	}
+	return result
 }
 
 // ToChat converts a completed Responses object. ID/time are inherently generated per call.

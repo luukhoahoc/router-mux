@@ -173,8 +173,13 @@ func (r *responseReply) output(incomplete bool) ([]any, error) {
 func responsesUsage(u *jsonx.Object) *jsonx.Object {
 	n := func(o *jsonx.Object, k string) int { i, _ := jsonx.Int(o.Val(k)); return i }
 	in, out := n(u, "prompt_tokens"), n(u, "completion_tokens")
+	prompt := u.Obj("prompt_tokens_details")
+	details := jsonx.Obj("cached_tokens", n(prompt, "cached_tokens"))
+	if written, ok := jsonx.Int(prompt.Val("cache_write_tokens")); ok {
+		details.Set("cache_write_tokens", written)
+	}
 	return jsonx.Obj("input_tokens", in, "output_tokens", out, "total_tokens", in+out,
-		"input_tokens_details", jsonx.Obj("cached_tokens", n(u.Obj("prompt_tokens_details"), "cached_tokens")),
+		"input_tokens_details", details,
 		"output_tokens_details", jsonx.Obj("reasoning_tokens", n(u.Obj("completion_tokens_details"), "reasoning_tokens")))
 }
 

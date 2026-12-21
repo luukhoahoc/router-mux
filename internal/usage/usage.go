@@ -166,6 +166,9 @@ func (s *Scanner) apply(u map[string]any) {
 	s.u.Input = max64(s.u.Input, in+cr+cw)
 	s.u.Output = max64(s.u.Output, out)
 	s.u.Cached = max64(s.u.Cached, cached)
+	// OpenAI-style details are already included in the input total.
+	cw = max64(cw, sub(u, "prompt_tokens_details", "cache_write_tokens"))
+	cw = max64(cw, sub(u, "input_tokens_details", "cache_write_tokens"))
 	s.u.CacheWrite = max64(s.u.CacheWrite, cw)
 	s.u.Reasoning = max64(s.u.Reasoning, reasoning)
 }

@@ -958,11 +958,16 @@ func (u *Upstream) Stream(ctx context.Context, j *jsonx.Object, w http.ResponseW
 		}
 	}
 	cached := num(usage.Val("cache_read_input_tokens"))
-	inp := num(usage.Val("input_tokens")) + cached + num(usage.Val("cache_creation_input_tokens"))
+	written := num(usage.Val("cache_creation_input_tokens"))
+	inp := num(usage.Val("input_tokens")) + cached + written
+	details := jsonx.Obj("cached_tokens", cached)
+	if usage.Has("cache_creation_input_tokens") {
+		details.Set("cache_write_tokens", written)
+	}
 	outTok := num(usage.Val("output_tokens"))
 	resp0.Set("status", "completed")
 	resp0.Set("output", out)
-	resp0.Set("usage", jsonx.Obj("input_tokens", inp, "input_tokens_details", jsonx.Obj("cached_tokens", cached),
+	resp0.Set("usage", jsonx.Obj("input_tokens", inp, "input_tokens_details", details,
 		"output_tokens", outTok, "output_tokens_details", jsonx.Obj("reasoning_tokens", 0), "total_tokens", inp+outTok))
 	return sse(w, fl, jsonx.Obj("type", "response.completed", "response", resp0))
 }
