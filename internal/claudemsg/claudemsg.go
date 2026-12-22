@@ -16,6 +16,8 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -422,11 +424,27 @@ func parts(content any) []any {
 	return []any{}
 }
 
+var familyVersion = regexp.MustCompile(`(opus|sonnet)-(\d+)(?:-(\d{1,2}))?(?:$|[^\d])`)
+
+// adaptiveOnly is true for Opus and Sonnet from 5.6 on: every thinking type but "adaptive" is a 400 there.
+func adaptiveOnly(model string) bool {
+	m := familyVersion.FindStringSubmatch(model)
+	if m == nil {
+		return false
+	}
+	major, _ := strconv.Atoi(m[2])
+	minor, _ := strconv.Atoi(m[3]) // no minor ("opus-5") = 0
+	return major > 5 || major == 5 && minor >= 6
+}
+
 // EffortFields is the thinking/effort part of a Messages body for one level, per model family (empty when the model takes none).
 func EffortFields(e, model string) *jsonx.Object {
 	e = strings.ToLower(e)
 	if strings.Contains(model, "haiku-4") || strings.Contains(model, "-3-") {
 		return jsonx.NewObject()
+	}
+	if e == "none" && adaptiveOnly(model) {
+		e = "low" // thinking cannot be turned off; low is the documented minimum
 	}
 	if e == "none" {
 		if strings.Contains(model, "sonnet-5-5") { // API rejects "disabled" here; between_tools = no thinking before the answer
@@ -794,6 +812,21 @@ type block struct {
 	id   string
 }
 
+// refusalMessage words a stop_reason "refusal"; stop_details may be missing.
+func refusalMessage(d *jsonx.Object) string {
+	msg := "Claude refused this request"
+	if d == nil {
+		return msg
+	}
+	if c := d.Str("category"); c != "" {
+		msg += " (" + c + ")"
+	}
+	if e := d.Str("explanation"); e != "" {
+		msg += ": " + e
+	}
+	return msg
+}
+
 // Stream calls Anthropic and writes a Responses-API SSE stream to w.
 func (u *Upstream) Stream(ctx context.Context, j *jsonx.Object, w http.ResponseWriter) error {
 	body, back, err := u.ToMessages(ctx, j)
@@ -939,6 +972,13 @@ func (u *Upstream) Stream(ctx context.Context, j *jsonx.Object, w http.ResponseW
 					for _, k := range uo.Keys() {
 						usage.Set(k, uo.Val(k))
 					}
+				}
+				if d := ev.Obj("delta"); d != nil && d.Str("stop_reason") == "refusal" {
+					// invalid_prompt: the same request gets the same answer, so clients should not retry it
+					resp0.Set("status", "failed")
+					resp0.Set("incomplete_details", jsonx.Obj("reason", "content_filter"))
+					resp0.Set("error", jsonx.Obj("code", "invalid_prompt", "message", refusalMessage(d.Obj("stop_details"))))
+					return sse(w, fl, jsonx.Obj("type", "response.failed", "response", resp0))
 				}
 			case "error":
 				e := ev.Obj("error")

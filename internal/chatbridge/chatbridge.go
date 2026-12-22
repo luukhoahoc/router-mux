@@ -265,6 +265,9 @@ func ToChat(resp *jsonx.Object, model string) *jsonx.Object {
 	if len(calls) > 0 {
 		fin = "tool_calls"
 	}
+	if msg := refusal(resp); msg != "" { // a partial answer cut by a refusal is not usable
+		m, fin = jsonx.Obj("role", "assistant", "content", msg), "content_filter"
+	}
 	return jsonx.Obj("id", "chatcmpl-"+hexID(24), "object", "chat.completion", "created", int(time.Now().Unix()), "model", model, "choices", []any{jsonx.Obj("index", 0, "message", m, "finish_reason", fin)}, "usage", usage(resp))
 }
 func or(a, b any) any {
@@ -334,7 +337,17 @@ func Serve(ctx context.Context, j *jsonx.Object, w http.ResponseWriter, open Ope
 	return e
 }
 
-// Final extracts response.completed from a plain JSON body or SSE transcript.
+// refusal returns the message of a response the provider's safety filter ended, or "". Chat clients get it as a
+// finished turn (finish_reason content_filter): an error would make them resend the same request.
+func refusal(resp *jsonx.Object) string {
+	if resp == nil || resp.Obj("error") == nil || resp.Obj("incomplete_details") == nil ||
+		resp.Obj("incomplete_details").Str("reason") != "content_filter" {
+		return ""
+	}
+	return resp.Obj("error").Str("message")
+}
+
+// Final extracts the finished response (completed or refused) from a plain JSON body or SSE transcript.
 func Final(body []byte) (*jsonx.Object, error) {
 	if bytes.HasPrefix(bytes.TrimSpace(body), []byte("{")) {
 		o, e := jsonx.ParseObject(body)
@@ -353,6 +366,9 @@ func Final(body []byte) (*jsonx.Object, error) {
 			}
 			if v.Str("type") == "response.failed" || v.Str("type") == "response.incomplete" {
 				er := v.Obj("response")
+				if refusal(er) != "" {
+					return er, nil
+				}
 				if er != nil && er.Obj("error") != nil {
 					return nil, fmt.Errorf("%s", er.Obj("error").Str("message"))
 				}
@@ -527,6 +543,14 @@ func (s *ChatSSE) event(e *jsonx.Object) {
 		s.flush()
 	case (t == "response.failed" || t == "response.incomplete") && !s.done:
 		s.done = true
+		if msg := refusal(e.Obj("response")); msg != "" {
+			fmt.Fprintf(os.Stderr, "[mux] %s\n", msg)
+			s.send(jsonx.Obj("content", msg), nil, nil)
+			s.send(jsonx.NewObject(), "content_filter", nil)
+			_, _ = io.WriteString(s.w, "data: [DONE]\n\n")
+			s.flush()
+			return
+		}
 		var msg any = t
 		if r := e.Obj("response"); r != nil {
 			if er := r.Obj("error"); er != nil && truthy(er.Val("message")) {
