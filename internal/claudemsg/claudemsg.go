@@ -130,10 +130,25 @@ func truthy(v any) bool {
 	return true
 }
 
+// Beta1M is the Anthropic beta that unlocks the 1M-token window.
+const Beta1M = "context-1m-2025-08-07"
+
+// Split1M strips the "[1m]" suffix that picks the 1M window (Anthropic rejects the suffixed id upstream).
+func Split1M(model string) (string, bool) {
+	if base, ok := strings.CutSuffix(model, "[1m]"); ok {
+		return base, true
+	}
+	return model, false
+}
+
 // Relay is the native Messages passthrough (Claude Desktop/Code): the model id is already the upstream id; swap in the
 // provider's auth and stream the answer back as-is. subpath is /messages or /messages/count_tokens (query kept).
 func (u *Upstream) Relay(ctx context.Context, j *jsonx.Object, subpath string, clientBeta string, w http.ResponseWriter) error {
 	j.Delete("service_tier")
+	if base, long := Split1M(j.Str("model")); long {
+		j.Set("model", base)
+		clientBeta += "," + Beta1M
+	}
 	if u.OAuth {
 		var sys []any
 		switch s := j.Val("system").(type) {
@@ -829,6 +844,10 @@ func refusalMessage(d *jsonx.Object) string {
 
 // Stream calls Anthropic and writes a Responses-API SSE stream to w.
 func (u *Upstream) Stream(ctx context.Context, j *jsonx.Object, w http.ResponseWriter) error {
+	base, long := Split1M(j.Str("model"))
+	if long {
+		j.Set("model", base)
+	}
 	body, back, err := u.ToMessages(ctx, j)
 	if err != nil {
 		return jsonErr(w, 400, "[route_claude] "+err.Error(), "invalid_request_error")
@@ -836,6 +855,9 @@ func (u *Upstream) Stream(ctx context.Context, j *jsonx.Object, w http.ResponseW
 	h, err := u.Headers()
 	if err != nil {
 		return err
+	}
+	if long {
+		h["anthropic-beta"] = strings.TrimPrefix(h["anthropic-beta"]+","+Beta1M, ",")
 	}
 	resp, cancel, err := httpx.Do(ctx, nil, "POST", u.API+"/messages", jsonx.MustMarshal(body), h, 900*time.Second)
 	if err != nil {
