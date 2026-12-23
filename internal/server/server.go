@@ -598,6 +598,7 @@ func (s *Server) handle(w *recorder, r *http.Request, cfg *config.Config, provs 
 	}
 	ctx := &provider.Ctx{Method: r.Method, Endpoint: endpoint, Subpath: sub, J: j, Body: body, Headers: h, Client: info.client,
 		Model: route.Model, Provider: route.Provider}
+	aliased := false
 	if j != nil {
 		if route.Model != "" {
 			j.Set("model", route.Model)
@@ -605,6 +606,12 @@ func (s *Server) handle(w *recorder, r *http.Request, cfg *config.Config, provs 
 		if endpoint == "responses" { // upstreams other than OpenAI proper ignore Codex's additional_tools item; top-level tools work everywhere
 			if n := chatbridge.HoistAdditionalTools(j); n > 0 {
 				fmt.Fprintf(os.Stderr, "[mux] hoisted %d additional_tools tool(s) into tools for %s\n", n, route.Provider)
+			}
+			aliased = chatbridge.AliasCollaboration(j)
+			// Only OpenAI Responses upstreams read the item; Zed and the translators here drop or reject it.
+			native := (prov.Kind() == "openai" && !prov.Cfg().Bool("responses_via_chat", false)) || prov.Kind() == "codex-login"
+			if n := chatbridge.NormalizeAgentMessages(j, !native); n > 0 {
+				fmt.Fprintf(os.Stderr, "[mux] normalised %d agent_message item(s) for %s\n", n, route.Provider)
 			}
 		}
 		if endpoint == "chat" || endpoint == "responses" {
@@ -638,7 +645,17 @@ func (s *Server) handle(w *recorder, r *http.Request, cfg *config.Config, provs 
 			fmt.Fprintf(os.Stderr, "[mux] redacted %s from a request to %s\n", strings.Join(u, ","), route.Provider)
 		}
 	}
-	if err := prov.Serve(r.Context(), ctx, w); err != nil {
+	var err error
+	if aliased {
+		cw := &chatbridge.CollaborationWriter{ResponseWriter: w}
+		err = prov.Serve(r.Context(), ctx, cw)
+		if cerr := cw.Close(); err == nil {
+			err = cerr
+		}
+	} else {
+		err = prov.Serve(r.Context(), ctx, w)
+	}
+	if err != nil {
 		var pe *provider.Error
 		switch {
 		case errors.As(err, &pe):
