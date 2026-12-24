@@ -608,10 +608,15 @@ func (s *Server) handle(w *recorder, r *http.Request, cfg *config.Config, provs 
 				fmt.Fprintf(os.Stderr, "[mux] hoisted %d additional_tools tool(s) into tools for %s\n", n, route.Provider)
 			}
 			aliased = chatbridge.AliasCollaboration(j)
-			// Only OpenAI Responses upstreams read the item; Zed and the translators here drop or reject it.
+			// Only OpenAI Responses upstreams read agent_message and repeated tool outputs; Zed and the translators here do not.
 			native := (prov.Kind() == "openai" && !prov.Cfg().Bool("responses_via_chat", false)) || prov.Kind() == "codex-login"
 			if n := chatbridge.NormalizeAgentMessages(j, !native); n > 0 {
 				fmt.Fprintf(os.Stderr, "[mux] normalised %d agent_message item(s) for %s\n", n, route.Provider)
+			}
+			if !native {
+				if n := chatbridge.MergeDuplicateOutputs(j); n > 0 {
+					fmt.Fprintf(os.Stderr, "[mux] merged %d repeated tool output(s) for %s\n", n, route.Provider)
+				}
 			}
 		}
 		if endpoint == "chat" || endpoint == "responses" {
