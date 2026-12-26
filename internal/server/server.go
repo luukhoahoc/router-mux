@@ -574,7 +574,8 @@ func (s *Server) handle(w *recorder, r *http.Request, cfg *config.Config, provs 
 		return
 	}
 	prov := provs.Get(route.Provider)
-	if mp := cfg.Section("defaults").Str("messages_provider"); endpoint == "messages" && !prov.Supports("messages") && provs.Has(mp) {
+	viaChat := endpoint == "messages" && !prov.Supports("messages") && prov.Cfg().Bool("messages_via_chat", false)
+	if mp := cfg.Section("defaults").Str("messages_provider"); endpoint == "messages" && !viaChat && !prov.Supports("messages") && provs.Has(mp) {
 		// Claude clients send bare Anthropic ids (claude-sonnet-5-5) to /v1/messages: they belong to the Anthropic provider
 		route = &router.Route{Provider: mp, Model: route.Model, Effort: route.Effort, Fast: route.Fast, Public: mp + "/" + route.Model}
 		prov = provs.Get(mp)
@@ -591,6 +592,22 @@ func (s *Server) handle(w *recorder, r *http.Request, cfg *config.Config, provs 
 	if route.Model != "" && prov.Hidden(route.Model) {
 		writeErr(w, 404, fmt.Sprintf("model %s is hidden by router-mux", pyRepr(route.Public)), "model_not_found")
 		return
+	}
+	out := http.ResponseWriter(w)
+	var mw *chatbridge.MessagesWriter
+	if viaChat {
+		if r.Method != http.MethodPost || strings.HasSuffix(path, "/count_tokens") { // clients fall back to their own estimate
+			writeErr(w, 404, fmt.Sprintf("provider %s does not support this endpoint: %s", pyRepr(route.Provider), path), "not_found_error")
+			return
+		}
+		chat, err := chatbridge.FromMessages(j)
+		if err != nil {
+			writeErr(w, 400, err.Error(), "")
+			return
+		}
+		mw = chatbridge.NewMessagesWriter(w, model, j.Bool("stream"))
+		j, out = chat, mw
+		endpoint, sub, body = "chat", "/chat/completions", nil
 	}
 	if !prov.Supports(endpoint) {
 		writeErr(w, 400, fmt.Sprintf("provider %s (kind %s) does not support this endpoint: %s", pyRepr(route.Provider), prov.Kind(), path), "")
@@ -652,13 +669,18 @@ func (s *Server) handle(w *recorder, r *http.Request, cfg *config.Config, provs 
 	}
 	var err error
 	if aliased {
-		cw := &chatbridge.CollaborationWriter{ResponseWriter: w}
+		cw := &chatbridge.CollaborationWriter{ResponseWriter: out}
 		err = prov.Serve(r.Context(), ctx, cw)
 		if cerr := cw.Close(); err == nil {
 			err = cerr
 		}
 	} else {
-		err = prov.Serve(r.Context(), ctx, w)
+		err = prov.Serve(r.Context(), ctx, out)
+	}
+	if mw != nil {
+		if cerr := mw.Close(); err == nil {
+			err = cerr
+		}
 	}
 	if err != nil {
 		var pe *provider.Error

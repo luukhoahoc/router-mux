@@ -79,6 +79,7 @@ kind = "openai"
 base_url = "https://gateway.example/v1"
 api_key = "key:~/.config/opencode/opencode.jsonc#provider.gateway.options.apiKey"
 # responses_via_chat = true      # translate stateless Responses requests for a Chat Completions-only gateway
+# messages_via_chat = true       # same for Anthropic Messages clients (Claude Code, Claude Desktop)
 fix_empty_stream = true          # keep native chat streams from ending without visible content
 hide_models = ["internal-*"]     # do not list these in /v1/models
 timeout = 600

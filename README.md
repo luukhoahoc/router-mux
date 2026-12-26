@@ -59,6 +59,8 @@ api_key = "env:ANTHROPIC_API_KEY"
 
 For a Chat Completions-only upstream, set `responses_via_chat = true` under its `kind = "openai"` provider. Mux then translates `POST /v1/responses` to upstream `/chat/completions` and converts the JSON response or SSE stream back. This supports Codex's inline history and client-side function/custom tools. It does not provide stored responses, background mode, or hosted Responses tools. Native Chat Completions and providers without this option are unchanged.
 
+`messages_via_chat = true` does the same for `POST /v1/messages` on any kind without native Messages support (`openai`, `zed`), so Claude Code and Claude Desktop can use it. Tools, images, effort and streaming are translated. `count_tokens` answers 404; the client then uses its own estimate.
+
 **Codex multi-agent v2.** OpenAI encrypts the messages between Codex agents, which no other provider can read, and it rejects the plain text that other providers put in the same field. The mux handles both: it offers the reserved `collaboration` tool namespace under another name, so agents on OpenAI models write those messages in plain text, and it repairs `agent_message` items on the way through. Messages between your agents are therefore **not encrypted**.
 
 Full example: [examples/config.toml](examples/config.toml).
