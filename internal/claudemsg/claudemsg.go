@@ -36,6 +36,8 @@ type Upstream struct {
 	API     string
 	OAuth   bool
 	Headers func() (map[string]string, error)
+	// CacheTTL is the prompt cache lifetime asked for on bridged requests: "1h", or "" for Anthropic's 5 minutes.
+	CacheTTL string
 
 	mu     sync.Mutex
 	limits map[string][2]int // model -> (max_input_tokens, max_tokens)
@@ -513,6 +515,15 @@ func typeOf(b any) string {
 	return ""
 }
 
+// midSystemModels accept role "system" entries inside messages (platform docs, mid-conversation system messages).
+var midSystemModels = regexp.MustCompile(`^claude-(fable-5|mythos-5|opus-5|opus-4-8|sonnet-5-[56]|haiku-5-5)`)
+
+// midSystem reports whether a late developer message can stay where it was sent. In the top-level system field it would
+// change the start of the prompt, and Anthropic would miss the cache for the whole conversation.
+func (u *Upstream) midSystem(model string) bool {
+	return (u.OAuth || strings.HasPrefix(u.API, "https://api.anthropic.com/")) && midSystemModels.MatchString(model)
+}
+
 func insert(s []any, i int, blocks []any) []any {
 	out := make([]any, 0, len(s)+len(blocks))
 	out = append(out, s[:i]...)
@@ -543,6 +554,8 @@ func (u *Upstream) ToMessages(ctx context.Context, j *jsonx.Object) (*jsonx.Obje
 	}
 	var msgs []*msg
 	var pending []any
+	var late []any // developer text waiting for a legal place: after a user turn, before the next assistant turn
+	mid := u.midSystem(model)
 	push := func(role string, blocks []any) {
 		if len(blocks) == 0 {
 			return
@@ -578,6 +591,10 @@ func (u *Upstream) ToMessages(ctx context.Context, j *jsonx.Object) (*jsonx.Obje
 	assistant := func(blocks []any) {
 		all := append(append([]any{}, pending...), blocks...)
 		pending = nil
+		if n := len(msgs); len(all) > 0 && len(late) > 0 && msgs[n-1].role == "user" {
+			push("system", late)
+			late = nil
+		}
 		push("assistant", all)
 	}
 	var items []any
@@ -602,7 +619,11 @@ func (u *Upstream) ToMessages(ctx context.Context, j *jsonx.Object) (*jsonx.Obje
 		case "message":
 			switch it.Str("role") {
 			case "system", "developer":
-				system = append(system, parts(it.Val("content"))...)
+				if mid && len(msgs) > 0 {
+					late = append(late, parts(it.Val("content"))...)
+				} else {
+					system = append(system, parts(it.Val("content"))...)
+				}
 			case "assistant":
 				assistant(parts(it.Val("content")))
 			default:
@@ -738,12 +759,25 @@ func (u *Upstream) ToMessages(ctx context.Context, j *jsonx.Object) (*jsonx.Obje
 		}
 	}
 	msgs = fixed
+	if len(late) > 0 {
+		if msgs[len(msgs)-1].role == "user" {
+			msgs = append(msgs, &msg{"system", late})
+		} else {
+			system = append(system, late...)
+		}
+	}
 	if len(msgs) == 0 || msgs[0].role != "user" {
 		msgs = append([]*msg{{"user", []any{jsonx.Obj("type", "text", "text", "(continue)")}}}, msgs...)
 	}
 
 	// prompt caching: system, tools, last message
-	ephemeral := func() *jsonx.Object { return jsonx.Obj("type", "ephemeral") }
+	ephemeral := func() *jsonx.Object {
+		o := jsonx.Obj("type", "ephemeral")
+		if u.CacheTTL != "" {
+			o.Set("ttl", u.CacheTTL)
+		}
+		return o
+	}
 	if len(system) > 0 {
 		if o, ok := system[len(system)-1].(*jsonx.Object); ok {
 			o.Set("cache_control", ephemeral())
@@ -777,6 +811,11 @@ func (u *Upstream) ToMessages(ctx context.Context, j *jsonx.Object) (*jsonx.Obje
 	if len(system) > 0 {
 		if u.OAuth {
 			ScrubSystem(system)
+			for _, m := range msgs {
+				if m.role == "system" {
+					ScrubSystem(m.content)
+				}
+			}
 		}
 		body.Set("system", system)
 	}

@@ -66,6 +66,9 @@ func NewAnthropic(name string, cfg config.Table, oauth bool) *Anthropic {
 		base = "https://api.anthropic.com"
 	}
 	p.up = claudemsg.NewUpstream(base, p.authHeaders, oauth)
+	if cfg.Str("cache_ttl") == "1h" {
+		p.up.CacheTTL = "1h"
+	}
 	p.Fetch = func(ctx context.Context) ([]string, error) {
 		o, err := p.up.ListModels(ctx)
 		if err != nil {

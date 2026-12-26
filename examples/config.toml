@@ -89,6 +89,7 @@ timeout = 600
 #
 # [providers.claude-login]
 # kind = "claude-oauth"
+# cache_ttl = "1h"              # prompt cache lifetime on bridged requests (default 5 minutes); 1h writes cost 2x input, not 1.25x
 # token_cmd = "omp token anthropic"        # or credentials_file = "~/.claude/.credentials.json"
 #
 # [providers.codex]
