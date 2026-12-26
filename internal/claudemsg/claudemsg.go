@@ -953,7 +953,7 @@ func (u *Upstream) Stream(ctx context.Context, j *jsonx.Object, w http.ResponseW
 					}
 				case "text":
 					if err := done(jsonx.Obj("type", "message", "id", b.id, "role", "assistant", "status", "completed",
-						"content", []any{jsonx.Obj("type", "output_text", "text", b.o.Str("text"), "annotations", []any{})})); err != nil {
+						"content", []any{jsonx.Obj("type", "output_text", "text", restoreVisualizeRefs(b.o.Str("text")), "annotations", []any{})})); err != nil {
 						return err
 					}
 				case "tool_use":
