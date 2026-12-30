@@ -1,6 +1,29 @@
-# router-mux
+<p align="center">
+  <img src="assets/logo.svg" alt="router-mux logo: three lanes joining into one" width="128">
+</p>
 
-One local endpoint, OpenAI- **and** Anthropic-compatible, in front of all your AI providers. Your tools (Codex, opencode, omp, Zed, Claude Code, anything that takes a base URL) talk to `http://127.0.0.1:18780/v1`; the mux picks the provider from the model id, injects the right key, and adds the controls those tools lack: reasoning effort and fast mode you can switch live, secret redaction, a request ledger.
+<h1 align="center">router-mux</h1>
+
+<p align="center">
+  <b>Stop pasting API keys into every tool.</b><br>
+  router-mux finds the AI providers you already set up and serves them all from one local address.<br>
+  <sub>OpenAI- and Anthropic-compatible. One static Go binary.</sub>
+</p>
+
+Codex has one key, opencode has another, and Zed keeps its own. Trying one new model means editing all three again. Run this instead:
+
+```text
+$ router-mux discover
+found  openai     env  openai     https://api.openai.com/v1       key=env:OPENAI_API_KEY
+found  anthropic  env  anthropic  https://api.anthropic.com       key=env:ANTHROPIC_API_KEY
+found  groq       env  openai     https://api.groq.com/openai/v1  key=env:GROQ_API_KEY
+
+nothing written: add --write to append these to the config (keys stay references, never copied)
+```
+
+From then on Codex, opencode, omp, Zed, Claude Code and anything else that takes a base URL talk to `http://127.0.0.1:18780/v1`. The mux picks the provider from the model id, adds the right key, and gives you controls those tools lack: reasoning effort and fast mode you can switch live, secret redaction, a request ledger.
+
+[Install](#install) · [Quick start](#quick-start) · [Providers](#providers) · [Reasoning effort](#reasoning-effort) · [Dashboard](#dashboard-and-quota-read-only) · [Risks](#experimental-providers-use-at-your-own-risk)
 
 - **Finds providers for you.** `router-mux discover` reads what other tools already have (Codex, opencode, omp, Zed, Hermes, Claude Code configs, well-known `*_API_KEY` variables, local servers such as Ollama / LM Studio / 9Router) and writes provider entries that *point at* those keys, never copying them.
 - **Plugs itself into your tools.** `router-mux link opencode --apply` adds a marked block to their config; `unlink` removes exactly that block.
