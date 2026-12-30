@@ -106,6 +106,17 @@ func parts(v any, assistant bool) []any {
 	return out
 }
 
+// toolOutput is a string unless the result carries an image (a screenshot), which only a part list can hold.
+func toolOutput(c any) any {
+	blocks := parts(c, false)
+	for _, b := range blocks {
+		if b.(*jsonx.Object).Str("type") == "input_image" {
+			return blocks
+		}
+	}
+	return text(c)
+}
+
 // ToResponses converts a chat request; upstream requests always stream.
 func ToResponses(j *jsonx.Object, defaultEffort string) *jsonx.Object {
 	ins := []string{}
@@ -136,7 +147,7 @@ func ToResponses(j *jsonx.Object, defaultEffort string) *jsonx.Object {
 				items = append(items, jsonx.Obj("type", "function_call", "call_id", tc.Val("id"), "name", f.Val("name"), "arguments", a))
 			}
 		case "tool":
-			items = append(items, jsonx.Obj("type", "function_call_output", "call_id", m.Val("tool_call_id"), "output", text(c)))
+			items = append(items, jsonx.Obj("type", "function_call_output", "call_id", m.Val("tool_call_id"), "output", toolOutput(c)))
 		}
 	}
 	r := jsonx.Obj("model", j.Val("model"), "input", items, "stream", true, "store", false)
