@@ -68,7 +68,7 @@ def run_all(cmd, cwd):
         if i == 4:  # config written after the first init, like a user editing it
             pass
         r = subprocess.run(cmd + a, cwd=cwd, env=ENV, capture_output=True, text=True, timeout=60)
-        so, se = mask(r.stdout, ENV).replace("0.1.0", "<VER>").replace("0.2.0", "<VER>"), mask(r.stderr, ENV)
+        so, se = mask(r.stdout, ENV).replace("0.1.0", "<VER>").replace("0.2.0", "<VER>").replace("0.3.0", "<VER>"), mask(r.stderr, ENV)
         if r.returncode == 2 and "error:" in se:  # argparse prints a usage banner first; compare the error line only
             se = se.strip().splitlines()[-1]
         if a == ["models"]:  # the Python CLI dies with a traceback when the mux is down; the Go one reports an error

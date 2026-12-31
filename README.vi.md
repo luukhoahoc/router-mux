@@ -42,15 +42,13 @@ Từ đó Codex, opencode, omp, Zed, Claude Code và mọi công cụ cho đặt
 - **Mặc định an toàn.** Chỉ nghe trên loopback, bắt buộc token, chặn theo Host/Origin, config giữ tham chiếu tới khóa thay vì giá trị khóa, có tùy chọn che secret gửi ra ngoài. Xem [SECURITY.md](SECURITY.md).
 - **Gọn.** Một binary Go, không cần cài runtime. Hai thư viện ngoài: `BurntSushi/toml` và `yaml.v3`.
 
-> **Trạng thái: 0.2, thử nghiệm.** Ban đầu viết cho máy của một người, giờ mới mở ra. Bản 0.2 là bản chuyển sang Go của bản Python 0.1 (tag `python-v0.1.1`) và đã được đối chiếu: golden vector, 221 trường hợp HTTP và 47 lệnh CLI cho kết quả y hệt ([conformance/](conformance/)). Vẫn còn chỗ thô và có thể đổi không tương thích. Các provider `claude-oauth`, `codex-login` và `zed` dùng lại đăng nhập thuê bao cá nhân, có thể vi phạm điều khoản của hãng; chúng tắt mặc định. Đọc [cảnh báo](#nhà-cung-cấp-thử-nghiệm-tự-chịu-rủi-ro) trước khi bật.
+> **Trạng thái: 0.3, thử nghiệm.** Ban đầu viết cho máy của một người, giờ mới mở ra. Bản 0.2 là bản chuyển sang Go của bản Python 0.1 (tag `python-v0.1.1`) và khớp với nó ở golden vector, 221 trường hợp HTTP và 47 lệnh CLI ([conformance/](conformance/)); bản 0.3 thêm hành vi mới, liệt kê trong [CHANGELOG.md](CHANGELOG.md). Vẫn còn chỗ thô và có thể đổi không tương thích. Các provider `claude-oauth`, `codex-login` và `zed` dùng lại đăng nhập thuê bao cá nhân, có thể vi phạm điều khoản của hãng; chúng tắt mặc định. Đọc [cảnh báo](#nhà-cung-cấp-thử-nghiệm-tự-chịu-rủi-ro) trước khi bật.
 
 ## Cài đặt
 
 ```bash
 go install github.com/LuuKhoaHoc/router-mux/cmd/router-mux@latest   # cần Go 1.26+
 ```
-
-`@latest` hiện là `v0.2.0`. Phần dịch Messages và Responses (`messages_via_chat`, `responses_via_chat`), dashboard và lệnh `quota` đang nằm trên `main` cho tới khi `v0.3.0` được gắn tag: cài `@main` để có chúng.
 
 Hoặc tải binary cho Linux, macOS, Windows ở trang [releases](https://github.com/LuuKhoaHoc/router-mux/releases) (đối chiếu với `checksums.txt`), đặt vào `PATH`, rồi chạy `router-mux --version`.
 

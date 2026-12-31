@@ -42,15 +42,13 @@ From then on Codex, opencode, omp, Zed, Claude Code and anything else that takes
 - **Secure by default.** Loopback bind, mandatory token, Host/Origin gates, key references instead of key values, optional outbound secret redaction. See [SECURITY.md](SECURITY.md).
 - **Small.** One static Go binary, no runtime to install. Two dependencies: `BurntSushi/toml` and `yaml.v3`.
 
-> **Status: 0.2, experimental.** Built for one person's setup first, now being opened up. 0.2 is a Go port of the 0.1 Python version (tag `python-v0.1.1`) and was checked against it: golden vectors, 221 HTTP cases and 47 CLI commands give identical results ([conformance/](conformance/)). Expect rough edges and breaking changes. The `claude-oauth`, `codex-login` and `zed` providers reuse personal subscription logins and may violate vendor terms; they are off by default. Read the [warning](#experimental-providers-use-at-your-own-risk) before enabling them.
+> **Status: 0.3, experimental.** Built for one person's setup first, now being opened up. 0.2 was a Go port of the 0.1 Python version (tag `python-v0.1.1`) and matched it on golden vectors, 221 HTTP cases and 47 CLI commands ([conformance/](conformance/)); 0.3 adds behaviour on top, listed in [CHANGELOG.md](CHANGELOG.md). Expect rough edges and breaking changes. The `claude-oauth`, `codex-login` and `zed` providers reuse personal subscription logins and may violate vendor terms; they are off by default. Read the [warning](#experimental-providers-use-at-your-own-risk) before enabling them.
 
 ## Install
 
 ```bash
 go install github.com/LuuKhoaHoc/router-mux/cmd/router-mux@latest   # needs Go 1.26+
 ```
-
-`@latest` is `v0.2.0` today. The Messages and Responses translation (`messages_via_chat`, `responses_via_chat`), the dashboard and `quota` are on `main` until `v0.3.0` is tagged: install `@main` to get them.
 
 Or download a binary for Linux, macOS or Windows from the [releases](https://github.com/LuuKhoaHoc/router-mux/releases) page (check it against `checksums.txt`), put it on your `PATH`, and run `router-mux --version`.
 
