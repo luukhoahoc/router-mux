@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0 (not tagged yet)
+## 0.3.0 - 2026-12-31
 
 Upgrading from 0.2.0 needs no config change: everything new is off by default or read-only.
 
