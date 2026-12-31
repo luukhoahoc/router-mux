@@ -10,6 +10,16 @@
   <sub>OpenAI- and Anthropic-compatible. One static Go binary.</sub>
 </p>
 
+<p align="center">English · <a href="README.vi.md">Tiếng Việt</a></p>
+
+<p align="center">
+  <a href="assets/demo/router-mux-en.mp4"><img src="assets/demo/router-mux-en.webp" alt="Three AI tools share three providers through one local address; Claude Code, Codex and omp all answer; the mux adds 0.45 ms per request" width="960"></a>
+  <br>
+  <sub><a href="assets/demo/router-mux-en.mp4">Watch the 44-second film with sound</a> · music: "Tech Live" by Kevin MacLeod (incompetech.com), <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, slowed from 124 to 120 BPM and mixed with effects</sub>
+</p>
+
+The commands and output in the film are real, from a throwaway HOME: the OpenRouter and Groq keys are samples, and model answers come through `gateway`. The +0.45 ms is a median measured against a stub server that answers at once (31 Dec 2026, Ryzen 5 5600H).
+
 Codex has one key, opencode has another, and Zed keeps its own. Trying one new model means editing all three again. Run this instead:
 
 ```text
@@ -39,6 +49,8 @@ From then on Codex, opencode, omp, Zed, Claude Code and anything else that takes
 ```bash
 go install github.com/LuuKhoaHoc/router-mux/cmd/router-mux@latest   # needs Go 1.26+
 ```
+
+`@latest` is `v0.2.0` today. The Messages and Responses translation (`messages_via_chat`, `responses_via_chat`), the dashboard and `quota` are on `main` until `v0.3.0` is tagged: install `@main` to get them.
 
 Or download a binary for Linux, macOS or Windows from the [releases](https://github.com/LuuKhoaHoc/router-mux/releases) page (check it against `checksums.txt`), put it on your `PATH`, and run `router-mux --version`.
 
@@ -115,7 +127,7 @@ Per request: `x-mux-fast: 1|0` header or `model@fast`. Scope order: client, prov
 
 ## Commands
 
-`init` · `token [--rotate]` · `serve` · `doctor [--online]` · `providers` · `models` · `discover [--write]` · `link|unlink <tool|all> [--apply]` · `effort` · `fast` · `stats [--since 24h] [--by provider|client|model|endpoint|status]` · `service install|uninstall`
+`init` · `token [--rotate]` · `serve` · `doctor [--online]` · `providers` · `models` · `discover [--write]` · `link|unlink <tool|all> [--apply]` · `effort` · `fast` · `stats [--since 24h] [--by provider|client|model|endpoint|status]` · `quota [--json]` · `service install|uninstall`
 
 The config is hot-reloaded (checked every 2 s); a broken edit keeps the running config. The ledger (`~/.local/state/router-mux/ledger.jsonl`) records provider, client, timings, status and effort source; never prompts or keys.
 
