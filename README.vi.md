@@ -13,9 +13,9 @@
 <p align="center"><a href="README.md">English</a> · Tiếng Việt</p>
 
 <p align="center">
-  <a href="assets/demo/router-mux-vi.mp4"><img src="assets/demo/router-mux-vi.webp" alt="Ba công cụ AI dùng ba nhà cung cấp qua một địa chỉ local; Claude Code, Codex và omp cùng trả lời; mux cộng thêm 0,45 ms mỗi request" width="960"></a>
+  <a href="https://cdn.jsdelivr.net/gh/LuuKhoaHoc/router-mux@8fe511951a3f41334dbe81b6173883e50dc4ad64/assets/demo/router-mux-vi.mp4"><img src="assets/demo/router-mux-vi.webp" alt="Ba công cụ AI dùng ba nhà cung cấp qua một địa chỉ local; Claude Code, Codex và omp cùng trả lời; mux cộng thêm 0,45 ms mỗi request" width="960"></a>
   <br>
-  <sub><a href="assets/demo/router-mux-vi.mp4">Xem phim 44 giây có tiếng</a> · nhạc: “Tech Live”, Kevin MacLeod (incompetech.com), <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, chỉnh nhịp 124 → 120 BPM và trộn thêm tiếng động</sub>
+  <sub><a href="https://cdn.jsdelivr.net/gh/LuuKhoaHoc/router-mux@8fe511951a3f41334dbe81b6173883e50dc4ad64/assets/demo/router-mux-vi.mp4">Xem phim 44 giây có tiếng</a> · nhạc: “Tech Live”, Kevin MacLeod (incompetech.com), <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, chỉnh nhịp 124 → 120 BPM và trộn thêm tiếng động</sub>
 </p>
 
 Lệnh và kết quả trong phim là chạy thật, trong một HOME dùng tạm: khóa OpenRouter và Groq là khóa mẫu, câu trả lời của model đi qua `gateway`. Con số +0,45 ms là trung vị đo với máy chủ giả trả lời ngay (31/12/2026, Ryzen 5 5600H).
