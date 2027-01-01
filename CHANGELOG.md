@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 - 2027-01-01
+
+Upgrading from 0.3.0 needs no config change: `refresh_cmd` is off unless you set it.
 
 ### Added
 
