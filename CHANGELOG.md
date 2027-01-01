@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- A streaming `/v1/chat/completions` request to a `claude-oauth`, `codex-login` or `zed` provider that fails before the first byte (for example an expired login) now answers with that status and message. It used to answer 200 with an empty stream.
+
 ## 0.3.0 - 2026-12-31
 
 Upgrading from 0.2.0 needs no config change: everything new is off by default or read-only.

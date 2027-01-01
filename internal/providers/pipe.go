@@ -41,7 +41,9 @@ func pipeOpen(fn func(ctx context.Context, j *jsonx.Object, w http.ResponseWrite
 		errc := make(chan error, 1)
 		go func() {
 			err := fn(ctx, j, p)
-			p.WriteHeader(200) // a producer that wrote nothing still ends the exchange
+			if err == nil {
+				p.WriteHeader(200) // a producer that wrote nothing still ends the exchange
+			} // one that failed first leaves ready open, so the caller gets err and can answer with its status
 			pw.CloseWithError(err)
 			errc <- err
 		}()
