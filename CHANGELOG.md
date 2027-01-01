@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- `refresh_cmd` on `claude-oauth` providers: when the Claude Code login has expired, the mux runs your Claude Code to renew it, once for all waiting requests. Off unless set.
+
 ### Fixed
 
 - A streaming `/v1/chat/completions` request to a `claude-oauth`, `codex-login` or `zed` provider that fails before the first byte (for example an expired login) now answers with that status and message. It used to answer 200 with an empty stream.

@@ -3,6 +3,7 @@ package providers
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -111,10 +112,21 @@ func (p *Anthropic) authHeaders() (map[string]string, error) {
 	return h, nil
 }
 
-// token picks the Claude login for an OAuth request: the Claude Code file while it is usable, then token_cmd (omp in this
-// setup). Neither source is refreshed here: a refresh rotates the refresh token and would log Claude Code out.
+const defaultCredentialsFile = "~/.claude/.credentials.json"
+
+var errLoginExpired = provider.Errorf(401, "the Claude Code login has expired: run `claude` once to refresh it")
+
+// token picks the Claude login for an OAuth request: the Claude Code file while it is usable, renewed by refresh_cmd
+// once it expired, then token_cmd (another harness's login). The mux itself never spends a refresh token: that
+// rotates it and would log Claude Code out.
 func (p *Anthropic) token() (string, error) {
 	tok, err := p.claudeCodeToken()
+	if errors.Is(err, errLoginExpired) && p.Cfg().Str("refresh_cmd") != "" {
+		p.refreshLogin()
+		if tok, err = p.claudeCodeToken(); errors.Is(err, errLoginExpired) {
+			err = provider.Errorf(401, "the Claude Code login has expired and refresh_cmd did not renew it: run `claude auth login`")
+		}
+	}
 	if err == nil {
 		return tok, nil
 	}
@@ -124,14 +136,18 @@ func (p *Anthropic) token() (string, error) {
 	return p.tokenCmd()
 }
 
-// claudeCodeToken reads the access token from the Claude Code login file, unless the file is missing or expired.
-func (p *Anthropic) claudeCodeToken() (string, error) {
+func (p *Anthropic) credentialsFile() string {
 	f := p.Cfg().Str("credentials_file")
 	if f == "" {
-		f = "~/.claude/.credentials.json"
+		f = defaultCredentialsFile
 	}
+	return paths.Expand(f)
+}
+
+// claudeCodeToken reads the access token from the Claude Code login file, unless the file is missing or expired.
+func (p *Anthropic) claudeCodeToken() (string, error) {
 	var o *jsonx.Object
-	if b, err := os.ReadFile(paths.Expand(f)); err == nil {
+	if b, err := os.ReadFile(p.credentialsFile()); err == nil {
 		if root, err := jsonx.ParseObject(b); err == nil {
 			o = root.Obj("claudeAiOauth")
 		}
@@ -141,7 +157,7 @@ func (p *Anthropic) claudeCodeToken() (string, error) {
 	}
 	exp, _ := jsonx.Num(o.Val("expiresAt"))
 	if exp/1000 < float64(time.Now().Unix())+60 {
-		return "", provider.Errorf(401, "the Claude Code login has expired: run `claude` once to refresh it")
+		return "", errLoginExpired
 	}
 	tok, ok := o.Val("accessToken").(string)
 	if !ok {

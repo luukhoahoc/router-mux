@@ -22,7 +22,7 @@ router-mux sits between your tools and your AI accounts, so it holds the most se
 - **Off by default**: you must set `[experimental] accept_risk = true` and add the provider yourself. `discover` writes them as `enabled = false`.
 - **Possibly against the vendor's terms of service.** The authors have not verified current terms for Anthropic, OpenAI or Zed. Accounts could be rate limited or suspended. You carry that risk.
 - **Fragile**: they depend on undocumented endpoints and can break or be blocked at any time.
-- Never token-refreshing: the mux does not refresh these logins (refreshing rotates the refresh token and would log the official client out). When a token expires, run the official client once.
+- Never token-refreshing: the mux does not spend a refresh token itself (that rotates it and would log the official client out). When a token expires, run the official client once. `refresh_cmd` on a `claude-oauth` provider, off unless you set it, has the mux run that client for you, without `ANTHROPIC_*` credentials in its environment and without logging its output.
 
 Prefer API-key providers (`openai`, `anthropic` kinds) for anything shared or important.
 

@@ -142,7 +142,7 @@ The config is hot-reloaded (checked every 2 s); a broken edit keeps the running 
 accept_risk = true
 ```
 
-and add the provider yourself. The mux never refreshes these logins; when one expires, run the official client once. This project is not affiliated with Anthropic, OpenAI or Zed.
+and add the provider yourself. The mux never spends a refresh token itself; when a login expires, run the official client once. For `claude-oauth` you can set `refresh_cmd` (see `examples/config.toml`) so the mux runs your Claude Code to renew it: one run however many requests are waiting, never killed by the request, and no retry for 5 minutes if it renews nothing. A dead refresh token still needs `claude auth login`, and restarting the mux service stops a run in progress. This project is not affiliated with Anthropic, OpenAI or Zed.
 
 ## Dashboard and quota (read-only)
 

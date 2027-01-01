@@ -142,7 +142,7 @@ Config được nạp lại khi đang chạy (kiểm mỗi 2 giây); sửa hỏn
 accept_risk = true
 ```
 
-và tự thêm provider. Mux không bao giờ làm mới các đăng nhập này; hết hạn thì chạy client chính thức một lần. Dự án không liên kết với Anthropic, OpenAI hay Zed.
+và tự thêm provider. Mux không bao giờ tự dùng refresh token; đăng nhập hết hạn thì chạy client chính thức một lần. Với `claude-oauth` bạn có thể đặt `refresh_cmd` (xem `examples/config.toml`) để mux chạy Claude Code của bạn làm mới: chỉ chạy một lần dù bao nhiêu request đang chờ, request không giết lệnh, và nếu không làm mới được thì 5 phút sau mới thử lại. Refresh token đã chết thì vẫn phải `claude auth login`, và restart service mux sẽ dừng lệnh đang chạy. Dự án không liên kết với Anthropic, OpenAI hay Zed.
 
 ## Dashboard và quota (chỉ đọc)
 
